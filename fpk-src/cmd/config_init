@@ -1,0 +1,158 @@
+#!/bin/bash
+# 配置前：尝试用当前设置重写配置向导（initValue 回显）。
+# 安装目录通常只读，重写失败不影响保存——字段名与回调环境变量才是关键。
+VAR="${TRIM_PKGVAR}"
+SETTINGS="${VAR}/settings"
+CMD_DIR=$(dirname "$0")
+
+log() { echo "config_init: $*" >> "${VAR}/fn-upload.log" 2>/dev/null; }
+
+get_setting() {
+    sed -n "s/^$1=//p" "$SETTINGS" 2>/dev/null | head -1
+}
+
+# 共享目录候选：官方环境变量优先
+share_from_env() {
+    if [ -n "${TRIM_DATA_SHARE_PATHS:-}" ]; then
+        printf '%s' "${TRIM_DATA_SHARE_PATHS%%:*}"
+        return 0
+    fi
+    return 1
+}
+
+resolve_share() {
+    local c
+    if c=$(share_from_env) && [ -d "$c" ]; then
+        readlink -f "$c" 2>/dev/null || echo "$c"
+        return 0
+    fi
+    for c in "${TRIM_APPDEST}/../shares/upload" "${TRIM_APPDEST}/shares/upload" \
+             /vol1/@appshare/upload /vol2/@appshare/upload; do
+        if [ -d "$c" ]; then
+            readlink -f "$c" 2>/dev/null || echo "$c"
+            return 0
+        fi
+    done
+    for c in /vol*/@appshare/upload; do
+        [ -d "$c" ] && { readlink -f "$c" 2>/dev/null || echo "$c"; return 0; }
+    done
+    return 1
+}
+
+v_dir=$(get_setting upload_dir)
+v_port=$(get_setting port)
+v_show=$(get_setting show_recent)
+case "$v_port" in ''|*[!0-9]*) v_port=8756 ;; esac
+case "$v_show" in true|false) ;; *) v_show=true ;; esac
+
+if [ -n "$v_dir" ]; then
+    v_effective="$v_dir"
+else
+    if share=$(resolve_share); then
+        v_effective="${share}（应用文件/upload）"
+    else
+        v_effective="${VAR}/uploads（应用数据目录）"
+    fi
+fi
+
+# JSON 字符串转义
+jesc() {
+    local s=$1
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    printf '%s' "$s"
+}
+
+TEMPLATE='[
+    {
+        "stepTitle": "基础设置",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "当前实际保存目录：<b>%s</b><br>留空 = 应用共享目录（会自动出现在「可访问文件」列表里）；填个人文件夹后，必须先在「应用设置 → 可访问文件」里 + 添加该文件夹并给<b>读写</b>权限，否则写不进去。"
+            },
+            {
+                "type": "text",
+                "field": "wizard_upload_dir",
+                "label": "上传目录",
+                "initValue": "%s",
+                "description": "留空 = 应用共享目录（文件管理→应用文件）",
+                "rules": [
+                    {
+                        "pattern": "^$|^/",
+                        "message": "请填写以 / 开头的绝对路径，例如 /vol1/1000/上传"
+                    }
+                ]
+            },
+            {
+                "type": "text",
+                "field": "wizard_listen_port",
+                "label": "服务端口",
+                "initValue": "%s",
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "端口必填"
+                    },
+                    {
+                        "pattern": "^[0-9]{1,5}$",
+                        "message": "必须是 1-65535 之间的数字"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "stepTitle": "上传页面",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "关闭后，页面上只保留上传按钮与访客归属地。"
+            },
+            {
+                "type": "switch",
+                "field": "wizard_show_recent",
+                "label": "在上传页面显示最近上传的文件名",
+                "initValue": "%s"
+            },
+            {
+                "type": "tips",
+                "helpText": "下面的开关只在点保存时执行一次，执行后自动恢复为关闭。"
+            },
+            {
+                "type": "switch",
+                "field": "wizard_clear_recent",
+                "label": "清空上传信息（最近上传记录）",
+                "initValue": "false"
+            }
+        ]
+    }
+]
+'
+
+# 候选向导文件位置：cmd 同级、TRIM_APPDEST 上一级、/var/apps 标准安装路径
+WIZ_CANDIDATES=()
+[ -n "$CMD_DIR" ] && WIZ_CANDIDATES+=("${CMD_DIR}/../wizard/config")
+[ -n "${TRIM_APPDEST:-}" ] && WIZ_CANDIDATES+=("${TRIM_APPDEST}/../wizard/config")
+[ -n "${TRIM_APPNAME:-}" ] && WIZ_CANDIDATES+=("/var/apps/${TRIM_APPNAME}/wizard/config")
+
+rendered=0
+for wf in "${WIZ_CANDIDATES[@]}"; do
+    [ -n "$wf" ] || continue
+    wdir=$(dirname "$wf")
+    [ -d "$wdir" ] || continue
+    [ -w "$wdir" ] || continue
+    if printf "$TEMPLATE" "$(jesc "$v_effective")" "$(jesc "$v_dir")" "$(jesc "$v_port")" "$v_show" \
+            > "${wf}.tmp" 2>/dev/null && mv "${wf}.tmp" "$wf" 2>/dev/null; then
+        log "配置向导已回显（$wf） upload_dir=[${v_dir}]"
+        rendered=1
+        break
+    else
+        rm -f "${wf}.tmp" 2>/dev/null
+    fi
+done
+
+if [ "$rendered" -eq 0 ]; then
+    log "向导回显失败（安装目录只读，不影响保存）。CMD_DIR=[${CMD_DIR}] APPDEST=[${TRIM_APPDEST:-}] APPNAME=[${TRIM_APPNAME:-}] DATA_SHARE=[${TRIM_DATA_SHARE_PATHS:-}]"
+fi
+exit 0

@@ -1,0 +1,8 @@
+# 强制 Shell 脚本与 fnOS 生命周期文件使用 LF，避免 Windows 检出后 CRLF 导致无法执行
+*.sh text eol=lf
+fpk-src/cmd/* text eol=lf
+fpk-src/manifest text eol=lf
+fpk-src/wizard/* text eol=lf
+fpk-src/config/* text eol=lf
+*.png binary
+*.fpk binary

@@ -1,0 +1,5 @@
+#!/bin/bash
+# 升级前：停止服务
+CMD_DIR=$(dirname "$0")
+[ -f "$CMD_DIR/main" ] && /bin/bash "$CMD_DIR/main" stop
+exit 0

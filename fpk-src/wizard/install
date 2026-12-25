@@ -1,0 +1,47 @@
+[
+    {
+        "stepTitle": "快传收件箱",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "安装后浏览器访问 <b>http://NAS_IP:端口</b> 即可上传文件。<br><br>上传目录<b>留空</b>则用应用共享目录，文件在<b>文件管理 → 应用文件</b>里可见；若想存到自己文件夹（如 <b>/vol1/1000/上传</b>），安装后还需在「应用设置 → 可访问文件」里添加该文件夹并授予<b>读写</b>权限。",
+                "initValue": ""
+            },
+            {
+                "type": "text",
+                "field": "wizard_upload_dir",
+                "label": "上传目录（绝对路径，可留空）",
+                "initValue": "",
+                "description": "如 /vol1/1000/上传；留空用应用共享目录",
+                "rules": [
+                    {
+                        "pattern": "^$|^/",
+                        "message": "请填写以 / 开头的绝对路径，例如 /vol1/1000/上传"
+                    }
+                ]
+            },
+            {
+                "type": "text",
+                "field": "wizard_listen_port",
+                "label": "服务端口",
+                "initValue": "8756",
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "端口必填"
+                    },
+                    {
+                        "pattern": "^[0-9]{1,5}$",
+                        "message": "必须是 1-65535 之间的数字"
+                    }
+                ]
+            },
+            {
+                "type": "switch",
+                "field": "wizard_show_recent",
+                "label": "显示最近上传的文件名",
+                "initValue": "true"
+            }
+        ]
+    }
+]

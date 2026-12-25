@@ -1,0 +1,14 @@
+{
+    "data-share": {
+        "shares": [
+            {
+                "name": "upload",
+                "permission": {
+                    "rw": [
+                        "cnupload"
+                    ]
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,12 @@
+appname=cn.upload.inbox
+version=1.0.1
+display_name=快传收件箱
+desc=一个干净好用的文件收件箱：浏览器打开 http://NAS_IP:8756 即可上传文件，无需注册或登录，页面显示上传者的 IP 归属地（不显示 IP）与最近上传的文件名。<br>默认保存到应用共享目录（文件管理 → 应用文件 可见），也可在「运行设置」指定自己的文件夹（需在「可访问文件」授权读写）。归属地为在线接口解析，内网地址显示「局域网」。
+platform=x86
+source=thirdparty
+maintainer=local
+distributor=local
+service_port=8756
+checkport=true
+os_min_version=0.9.0
+ctl_stop=true

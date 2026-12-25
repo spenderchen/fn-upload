@@ -1,0 +1,95 @@
+#!/bin/bash
+# 配置后：按配置向导重写 settings / config.json，重启服务生效
+# 字段名约定：向导 field 为 wizard_xxx，回调环境变量同名；同时兼容裸字段名 xxx
+VAR="${TRIM_PKGVAR}"
+SETTINGS="${VAR}/settings"
+mkdir -p "$VAR" 2>/dev/null
+
+get_setting() {
+    [ -s "$SETTINGS" ] || return 0
+    sed -n "s/^$1=//p" "$SETTINGS" 2>/dev/null | head -1
+}
+
+jesc() {
+    local s=$1
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    printf '%s' "$s"
+}
+
+# 兼容两种命名：wizard_upload_dir（现行约定）与 upload_dir（旧约定）
+read_wiz() {
+    local pre="wizard_$1" bare="$1"
+    if [ -n "${!pre+x}" ]; then printf '%s' "${!pre}";
+    elif [ -n "${!bare+x}" ]; then printf '%s' "${!bare}";
+    fi
+}
+
+old_port=$(get_setting port)
+case "$old_port" in ''|*[!0-9]*) old_port=8756 ;; esac
+old_show=$(get_setting show_recent)
+case "$old_show" in true|false) ;; *) old_show=true ;; esac
+old_dir=$(get_setting upload_dir)
+
+DIR=$(printf '%s' "$(read_wiz upload_dir)" | tr -d '\r\n')
+# 留空 = 使用应用共享目录；只接受绝对路径，相对路径会被误写到应用数据目录
+case "$DIR" in
+    "") ;;
+    /*) ;;
+    *)
+        echo "config_callback: 上传目录不是绝对路径，已忽略：[${DIR}]" >> "${VAR}/fn-upload.log" 2>/dev/null
+        DIR=""
+        ;;
+esac
+PORT=$(printf '%s' "$(read_wiz listen_port)" | tr -d '\r\n')
+case "$PORT" in ''|*[!0-9]*) PORT=$old_port ;; esac
+SHOW=$(printf '%s' "$(read_wiz show_recent)" | tr -d '\r\n')
+case "$SHOW" in true|false) ;; *) SHOW=$old_show ;; esac
+
+# 记录收到的向导参数与运行环境，便于排查「设置没生效」
+{
+    echo "===== $(date '+%Y-%m-%d %H:%M:%S') config_callback ====="
+    echo "收到 upload_dir=[${wizard_upload_dir:-${upload_dir-<未设置>}}] listen_port=[${wizard_listen_port:-${listen_port-<未设置>}}] show_recent=[${wizard_show_recent:-${show_recent-<未设置>}}] clear_recent=[${wizard_clear_recent:-${clear_recent-<未设置>}}]"
+    echo "环境 TRIM_DATA_SHARE_PATHS=[${TRIM_DATA_SHARE_PATHS-<未设置>}] TRIM_APPDEST=[${TRIM_APPDEST-<未设置>}]"
+    echo "生效 upload_dir=[${DIR}] port=[${PORT}] show_recent=[${SHOW}]"
+} >> "${VAR}/fn-upload.log" 2>/dev/null
+
+cat > "${SETTINGS}.tmp" <<EOF
+port=${PORT}
+upload_dir=${DIR}
+show_recent=${SHOW}
+EOF
+mv "${SETTINGS}.tmp" "$SETTINGS"
+
+cat > "${VAR}/config.json.tmp" <<EOF
+{
+  "upload_dir": "$(jesc "$DIR")",
+  "port": ${PORT},
+  "show_recent": ${SHOW}
+}
+EOF
+mv "${VAR}/config.json.tmp" "${VAR}/config.json"
+
+# 清空最近上传记录（开关只在本次保存生效，不写入设置）
+CLEAR=$(printf '%s' "$(read_wiz clear_recent)" | tr -d '\r\n')
+if [ "$CLEAR" = "true" ]; then
+    : > "${VAR}/clear_recent.flag" 2>/dev/null
+    rm -f "${VAR}/recent.json" 2>/dev/null
+    echo "config_callback: 已按设置清空最近上传记录" >> "${VAR}/fn-upload.log" 2>/dev/null
+fi
+
+# 新建的上传目录放开读写（老目录不动，避免影响已有文件）
+if [ -n "$DIR" ]; then
+    if [ ! -d "$DIR" ]; then
+        mkdir -p "$DIR" 2>/dev/null && chmod 777 "$DIR" 2>/dev/null
+    elif [ -z "$(ls -A "$DIR" 2>/dev/null)" ]; then
+        chmod 777 "$DIR" 2>/dev/null
+    fi
+fi
+
+CMD_DIR=$(dirname "$0")
+if [ -f "$CMD_DIR/main" ]; then
+    /bin/bash "$CMD_DIR/main" stop  >/dev/null 2>&1
+    /bin/bash "$CMD_DIR/main" start >/dev/null 2>&1
+fi
+exit 0

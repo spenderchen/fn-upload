@@ -1,0 +1,65 @@
+[
+    {
+        "stepTitle": "基础设置",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "留空 = 应用共享目录（会自动出现在「可访问文件」列表里）；填个人文件夹后，必须先在「应用设置 → 可访问文件」里 + 添加该文件夹并给<b>读写</b>权限，否则写不进去。当前实际保存目录见上传页面底部。"
+            },
+            {
+                "type": "text",
+                "field": "wizard_upload_dir",
+                "label": "上传目录",
+                "initValue": "",
+                "description": "留空 = 应用共享目录（文件管理→应用文件）",
+                "rules": [
+                    {
+                        "pattern": "^$|^/",
+                        "message": "请填写以 / 开头的绝对路径，例如 /vol1/1000/上传"
+                    }
+                ]
+            },
+            {
+                "type": "text",
+                "field": "wizard_listen_port",
+                "label": "服务端口",
+                "initValue": "8756",
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "端口必填"
+                    },
+                    {
+                        "pattern": "^[0-9]{1,5}$",
+                        "message": "必须是 1-65535 之间的数字"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "stepTitle": "上传页面",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "关闭后，页面上只保留上传按钮与访客归属地。"
+            },
+            {
+                "type": "switch",
+                "field": "wizard_show_recent",
+                "label": "在上传页面显示最近上传的文件名",
+                "initValue": "true"
+            },
+            {
+                "type": "tips",
+                "helpText": "下面的开关只在点保存时执行一次，执行后自动恢复为关闭。"
+            },
+            {
+                "type": "switch",
+                "field": "wizard_clear_recent",
+                "label": "清空上传信息（最近上传记录）",
+                "initValue": "false"
+            }
+        ]
+    }
+]

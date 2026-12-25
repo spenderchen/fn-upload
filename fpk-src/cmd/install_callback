@@ -1,0 +1,67 @@
+#!/bin/bash
+# 安装后：写入初始设置、准备上传目录、赋予执行位
+VAR="${TRIM_PKGVAR}"
+mkdir -p "$VAR" 2>/dev/null
+
+jesc() {
+    local s=$1
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    printf '%s' "$s"
+}
+
+# 兼容两种命名：wizard_upload_dir（现行约定）与 upload_dir（旧约定）
+read_wiz() {
+    local pre="wizard_$1" bare="$1"
+    if [ -n "${!pre+x}" ]; then printf '%s' "${!pre}";
+    elif [ -n "${!bare+x}" ]; then printf '%s' "${!bare}";
+    fi
+}
+
+DIR=$(printf '%s' "$(read_wiz upload_dir)" | tr -d '\r\n')
+# 只接受绝对路径；相对路径会被误写到应用数据目录
+case "$DIR" in
+    ""|/*) ;;
+    *) DIR="" ;;
+esac
+PORT=$(printf '%s' "$(read_wiz listen_port)" | tr -d '\r\n')
+case "$PORT" in ''|*[!0-9]*) PORT=8756 ;; esac
+SHOW=$(printf '%s' "$(read_wiz show_recent)" | tr -d '\r\n')
+case "$SHOW" in true|false) ;; *) SHOW=true ;; esac
+
+# 记录安装向导收到的参数，便于排查「设置没生效」
+{
+    echo "===== $(date '+%Y-%m-%d %H:%M:%S') install_callback ====="
+    echo "收到 upload_dir=[${wizard_upload_dir:-${upload_dir-<未设置>}}] listen_port=[${wizard_listen_port:-${listen_port-<未设置>}}] show_recent=[${wizard_show_recent:-${show_recent-<未设置>}}]"
+    echo "环境 TRIM_DATA_SHARE_PATHS=[${TRIM_DATA_SHARE_PATHS-<未设置>}]"
+    echo "生效 upload_dir=[${DIR}] port=[${PORT}] show_recent=[${SHOW}]"
+} >> "${VAR}/fn-upload.log" 2>/dev/null
+
+cat > "${VAR}/settings" <<EOF
+port=${PORT}
+upload_dir=${DIR}
+show_recent=${SHOW}
+EOF
+
+cat > "${VAR}/config.json" <<EOF
+{
+  "upload_dir": "$(jesc "$DIR")",
+  "port": ${PORT},
+  "show_recent": ${SHOW}
+}
+EOF
+
+# 上传目录：不存在则创建；新建或空目录放开读写（匿名收件箱，任何访问者都能上传）
+if [ -n "$DIR" ]; then
+    if [ ! -d "$DIR" ]; then
+        mkdir -p "$DIR" 2>/dev/null && chmod 777 "$DIR" 2>/dev/null
+    elif [ -z "$(ls -A "$DIR" 2>/dev/null)" ]; then
+        chmod 777 "$DIR" 2>/dev/null
+    fi
+fi
+
+chmod 755 "${TRIM_APPDEST}"/bin/* 2>/dev/null
+
+CMD_DIR=$(dirname "$0")
+[ -f "$CMD_DIR/main" ] && /bin/bash "$CMD_DIR/main" start >/dev/null 2>&1
+exit 0

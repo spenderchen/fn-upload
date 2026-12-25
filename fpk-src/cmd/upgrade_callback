@@ -1,0 +1,6 @@
+#!/bin/bash
+# 升级后：恢复执行位并拉起服务
+chmod 755 "${TRIM_APPDEST}"/bin/* 2>/dev/null
+CMD_DIR=$(dirname "$0")
+[ -f "$CMD_DIR/main" ] && /bin/bash "$CMD_DIR/main" start >/dev/null 2>&1
+exit 0

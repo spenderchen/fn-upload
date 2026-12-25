@@ -1,0 +1,28 @@
+# 本地打包工具与临时产物
+_dl/
+
+# 构建产物（发布包请上传到 GitHub Release）
+*.fpk
+dist/
+
+# 交叉编译出的 Linux 二进制，由 build 脚本重新生成
+fpk-src/app/bin/fn-upload
+fpk-src/app/bin/fn-upload.exe
+
+# Go 本地构建产物
+src/fnupload
+src/*.exe
+src/*.test
+
+# 运行时数据 / 日志（若在源码目录本地试运行）
+*.log
+config.json
+recent.json
+clear_recent.flag
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.tmp
