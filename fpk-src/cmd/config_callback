@@ -27,6 +27,8 @@ read_wiz() {
 
 old_port=$(get_setting port)
 case "$old_port" in ''|*[!0-9]*) old_port=8756 ;; esac
+old_console=$(get_setting console_port)
+case "$old_console" in ''|*[!0-9]*) old_console=8757 ;; esac
 old_show=$(get_setting show_recent)
 case "$old_show" in true|false) ;; *) old_show=true ;; esac
 old_dir=$(get_setting upload_dir)
@@ -43,8 +45,54 @@ case "$DIR" in
 esac
 PORT=$(printf '%s' "$(read_wiz listen_port)" | tr -d '\r\n')
 case "$PORT" in ''|*[!0-9]*) PORT=$old_port ;; esac
+CONSOLE_PORT=$(printf '%s' "$(read_wiz console_port)" | tr -d '\r\n')
+case "$CONSOLE_PORT" in ''|*[!0-9]*) CONSOLE_PORT=$old_console ;; esac
+if [ "$CONSOLE_PORT" -lt 1 ] 2>/dev/null || [ "$CONSOLE_PORT" -gt 65535 ] 2>/dev/null; then
+    CONSOLE_PORT=$old_console
+fi
 SHOW=$(printf '%s' "$(read_wiz show_recent)" | tr -d '\r\n')
 case "$SHOW" in true|false) ;; *) SHOW=$old_show ;; esac
+
+# 控制台直接改写过的显示设置，向导回调重写 config.json 时必须保留
+OLD_CFG="${VAR}/config.json"
+json_str() {
+    [ -f "$OLD_CFG" ] || return 0
+    sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$OLD_CFG" | head -n 1
+}
+json_num() {
+    [ -f "$OLD_CFG" ] || return 0
+    sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p" "$OLD_CFG" | head -n 1
+}
+json_bool() {
+    [ -f "$OLD_CFG" ] || return 0
+    sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p" "$OLD_CFG" | head -n 1
+}
+RECENT_LIMIT=$(json_num recent_limit)
+case "$RECENT_LIMIT" in
+    ''|*[!0-9]*) RECENT_LIMIT=10 ;;
+    *)
+        if [ "$RECENT_LIMIT" -lt 1 ] 2>/dev/null || [ "$RECENT_LIMIT" -gt 20 ] 2>/dev/null; then
+            RECENT_LIMIT=10
+        fi
+        ;;
+esac
+NAME_MASK=$(json_str name_mask)
+case "$NAME_MASK" in none|smart|keep2|keep4|ext) ;; *) NAME_MASK=none ;; esac
+REGION_TOP=$(json_bool show_region_top)
+case "$REGION_TOP" in true|false) ;; *) REGION_TOP=true ;; esac
+REGION_RECENT=$(json_bool show_region_recent)
+case "$REGION_RECENT" in true|false) ;; *) REGION_RECENT=true ;; esac
+# 系统标识开关仅控制台可改：配置向导回调重写时沿用旧值，缺省开启
+SHOW_BRAND=$(json_bool show_brand)
+case "$SHOW_BRAND" in true|false) ;; *) SHOW_BRAND=true ;; esac
+OLD_IP=$(json_str show_ip)
+IP_TOP=$(json_str show_ip_top)
+IP_RECENT=$(json_str show_ip_recent)
+case "$IP_TOP" in
+    off|full|edge|third) ;;
+    *) case "$OLD_IP" in off|full|edge|third) IP_TOP="$OLD_IP" ;; *) IP_TOP=off ;; esac ;;
+esac
+case "$IP_RECENT" in off|full|edge|third) ;; *) IP_RECENT=off ;; esac
 
 # 记录收到的向导参数与运行环境，便于排查「设置没生效」
 {
@@ -56,6 +104,7 @@ case "$SHOW" in true|false) ;; *) SHOW=$old_show ;; esac
 
 cat > "${SETTINGS}.tmp" <<EOF
 port=${PORT}
+console_port=${CONSOLE_PORT}
 upload_dir=${DIR}
 show_recent=${SHOW}
 EOF
@@ -65,7 +114,16 @@ cat > "${VAR}/config.json.tmp" <<EOF
 {
   "upload_dir": "$(jesc "$DIR")",
   "port": ${PORT},
-  "show_recent": ${SHOW}
+  "console_port": ${CONSOLE_PORT},
+  "show_recent": ${SHOW},
+  "show_brand": ${SHOW_BRAND},
+  "recent_limit": ${RECENT_LIMIT},
+  "name_mask": "${NAME_MASK}",
+  "show_region_top": ${REGION_TOP},
+  "show_region_recent": ${REGION_RECENT},
+  "show_ip": "${IP_TOP}",
+  "show_ip_top": "${IP_TOP}",
+  "show_ip_recent": "${IP_RECENT}"
 }
 EOF
 mv "${VAR}/config.json.tmp" "${VAR}/config.json"

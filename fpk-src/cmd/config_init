@@ -41,9 +41,9 @@ resolve_share() {
 
 v_dir=$(get_setting upload_dir)
 v_port=$(get_setting port)
-v_show=$(get_setting show_recent)
+v_console=$(get_setting console_port)
 case "$v_port" in ''|*[!0-9]*) v_port=8756 ;; esac
-case "$v_show" in true|false) ;; *) v_show=true ;; esac
+case "$v_console" in ''|*[!0-9]*) v_console=8757 ;; esac
 
 if [ -n "$v_dir" ]; then
     v_effective="$v_dir"
@@ -99,31 +99,23 @@ TEMPLATE='[
                         "message": "必须是 1-65535 之间的数字"
                     }
                 ]
-            }
-        ]
-    },
-    {
-        "stepTitle": "上传页面",
-        "items": [
-            {
-                "type": "tips",
-                "helpText": "关闭后，页面上只保留上传按钮与访客归属地。"
             },
             {
-                "type": "switch",
-                "field": "wizard_show_recent",
-                "label": "在上传页面显示最近上传的文件名",
-                "initValue": "%s"
-            },
-            {
-                "type": "tips",
-                "helpText": "下面的开关只在点保存时执行一次，执行后自动恢复为关闭。"
-            },
-            {
-                "type": "switch",
-                "field": "wizard_clear_recent",
-                "label": "清空上传信息（最近上传记录）",
-                "initValue": "false"
+                "type": "text",
+                "field": "wizard_console_port",
+                "label": "控制台端口",
+                "initValue": "%s",
+                "description": "控制台提供文件名脱敏、记录数量、归属地与 IP 显示、清空记录等设置；修改后服务重启生效",
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "端口必填"
+                    },
+                    {
+                        "pattern": "^[0-9]{1,5}$",
+                        "message": "必须是 1-65535 之间的数字"
+                    }
+                ]
             }
         ]
     }
@@ -142,7 +134,7 @@ for wf in "${WIZ_CANDIDATES[@]}"; do
     wdir=$(dirname "$wf")
     [ -d "$wdir" ] || continue
     [ -w "$wdir" ] || continue
-    if printf "$TEMPLATE" "$(jesc "$v_effective")" "$(jesc "$v_dir")" "$(jesc "$v_port")" "$v_show" \
+    if printf "$TEMPLATE" "$(jesc "$v_effective")" "$(jesc "$v_dir")" "$(jesc "$v_port")" "$(jesc "$v_console")" \
             > "${wf}.tmp" 2>/dev/null && mv "${wf}.tmp" "$wf" 2>/dev/null; then
         log "配置向导已回显（$wf） upload_dir=[${v_dir}]"
         rendered=1

@@ -37,10 +37,21 @@
                 ]
             },
             {
-                "type": "switch",
-                "field": "wizard_show_recent",
-                "label": "显示最近上传的文件名",
-                "initValue": "true"
+                "type": "text",
+                "field": "wizard_console_port",
+                "label": "控制台端口",
+                "initValue": "8757",
+                "description": "控制台提供文件名脱敏、记录数量、归属地与 IP 显示、清空记录等设置；安装后在上传页底部「管理控制台」进入",
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "端口必填"
+                    },
+                    {
+                        "pattern": "^[0-9]{1,5}$",
+                        "message": "必须是 1-65535 之间的数字"
+                    }
+                ]
             }
         ]
     }

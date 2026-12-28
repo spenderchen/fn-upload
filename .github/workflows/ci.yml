@@ -36,9 +36,10 @@ jobs:
       - name: Smoke test (local server)
         run: |
           tmp=$(mktemp -d)
-          echo '{"upload_dir":"","port":18756,"show_recent":true}' > "$tmp/config.json"
+          echo '{"upload_dir":"","port":18756,"console_port":18757,"show_recent":true}' > "$tmp/config.json"
           ./fpk-src/app/bin/fn-upload -data "$tmp" &
           pid=$!
           sleep 2
           curl -fsS http://127.0.0.1:18756/api/info | grep -q '"dir_ok":true'
+          curl -fsS http://127.0.0.1:18757/console/api/config | grep -q '"ok":true'
           kill "$pid" || true

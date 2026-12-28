@@ -26,6 +26,11 @@ case "$DIR" in
 esac
 PORT=$(printf '%s' "$(read_wiz listen_port)" | tr -d '\r\n')
 case "$PORT" in ''|*[!0-9]*) PORT=8756 ;; esac
+CONSOLE_PORT=$(printf '%s' "$(read_wiz console_port)" | tr -d '\r\n')
+case "$CONSOLE_PORT" in ''|*[!0-9]*) CONSOLE_PORT=8757 ;; esac
+if [ "$CONSOLE_PORT" -lt 1 ] 2>/dev/null || [ "$CONSOLE_PORT" -gt 65535 ] 2>/dev/null; then
+    CONSOLE_PORT=8757
+fi
 SHOW=$(printf '%s' "$(read_wiz show_recent)" | tr -d '\r\n')
 case "$SHOW" in true|false) ;; *) SHOW=true ;; esac
 
@@ -39,6 +44,7 @@ case "$SHOW" in true|false) ;; *) SHOW=true ;; esac
 
 cat > "${VAR}/settings" <<EOF
 port=${PORT}
+console_port=${CONSOLE_PORT}
 upload_dir=${DIR}
 show_recent=${SHOW}
 EOF
@@ -47,7 +53,16 @@ cat > "${VAR}/config.json" <<EOF
 {
   "upload_dir": "$(jesc "$DIR")",
   "port": ${PORT},
-  "show_recent": ${SHOW}
+  "console_port": ${CONSOLE_PORT},
+  "show_recent": ${SHOW},
+  "show_brand": true,
+  "recent_limit": 10,
+  "name_mask": "none",
+  "show_region_top": true,
+  "show_region_recent": true,
+  "show_ip": "off",
+  "show_ip_top": "off",
+  "show_ip_recent": "off"
 }
 EOF
 

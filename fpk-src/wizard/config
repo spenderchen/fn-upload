@@ -4,7 +4,7 @@
         "items": [
             {
                 "type": "tips",
-                "helpText": "留空 = 应用共享目录（会自动出现在「可访问文件」列表里）；填个人文件夹后，必须先在「应用设置 → 可访问文件」里 + 添加该文件夹并给<b>读写</b>权限，否则写不进去。当前实际保存目录见上传页面底部。"
+                "helpText": "留空 = 应用共享目录（会自动出现在「可访问文件」列表里）；填个人文件夹后，必须先在「应用设置 → 可访问文件」里 + 添加该文件夹并给<b>读写</b>权限，否则写不进去。当前实际保存目录可在控制台查看。文件名显示、记录数量、归属地与 IP、清空记录等请在控制台设置。"
             },
             {
                 "type": "text",
@@ -34,31 +34,23 @@
                         "message": "必须是 1-65535 之间的数字"
                     }
                 ]
-            }
-        ]
-    },
-    {
-        "stepTitle": "上传页面",
-        "items": [
-            {
-                "type": "tips",
-                "helpText": "关闭后，页面上只保留上传按钮与访客归属地。"
             },
             {
-                "type": "switch",
-                "field": "wizard_show_recent",
-                "label": "在上传页面显示最近上传的文件名",
-                "initValue": "true"
-            },
-            {
-                "type": "tips",
-                "helpText": "下面的开关只在点保存时执行一次，执行后自动恢复为关闭。"
-            },
-            {
-                "type": "switch",
-                "field": "wizard_clear_recent",
-                "label": "清空上传信息（最近上传记录）",
-                "initValue": "false"
+                "type": "text",
+                "field": "wizard_console_port",
+                "label": "控制台端口",
+                "initValue": "8757",
+                "description": "控制台提供文件名脱敏、记录数量、归属地与 IP 显示、清空记录等设置；修改后服务重启生效",
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "端口必填"
+                    },
+                    {
+                        "pattern": "^[0-9]{1,5}$",
+                        "message": "必须是 1-65535 之间的数字"
+                    }
+                ]
             }
         ]
     }

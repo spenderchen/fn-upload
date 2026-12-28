@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2f6cdc">
 <title>快传收件箱</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="/favicon.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <style>
   :root {
     --brand: #2f6cdc;
@@ -53,8 +56,18 @@
   h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
   .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
 
+  .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .title-line { display: flex; align-items: center; gap: 6px; }
+  .brand {
+    flex: none; display: inline-block; white-space: nowrap;
+    font-size: 9px; font-weight: 600; letter-spacing: .2px; line-height: 1.2;
+    color: #fff; padding: 1px 7px; border-radius: 3px;
+  }
+  .brand.fnos { background: #2377ff; box-shadow: 0 2px 6px rgba(35, 119, 255, .3); }
+  .brand.synology { background: #141414; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+
   .region {
-    margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
+    display: inline-flex; align-items: center; gap: 7px;
     background: var(--card); border: 1px solid var(--line); border-radius: 999px;
     padding: 7px 14px; font-size: 13px; color: var(--muted);
     box-shadow: var(--shadow); white-space: nowrap;
@@ -115,13 +128,14 @@
     font-size: 11px; color: var(--brand); background: rgba(47, 108, 220, .1);
     border-radius: 6px; padding: 2px 7px; white-space: nowrap;
   }
+  .tag.ip { color: #5b6b83; background: rgba(100, 116, 139, .12); }
   .empty { color: var(--muted); font-size: 13px; padding: 18px 4px; text-align: center; }
-  footer { margin-top: 26px; text-align: center; color: var(--muted); font-size: 12px; }
 
   @media (max-width: 560px) {
     body { padding: 18px 12px 36px; }
     header { flex-wrap: wrap; }
-    .region { margin-left: 0; order: 3; width: 100%; justify-content: center; }
+    .hdr-right { width: 100%; flex-wrap: wrap; }
+    .region { width: 100%; justify-content: center; }
     .card { padding: 16px; border-radius: 16px; }
     .meta { display: none; }
   }
@@ -136,10 +150,15 @@
       </svg>
     </div>
     <div>
-      <h1>快传收件箱</h1>
+      <div class="title-line">
+        <h1>快传收件箱</h1>
+        <span class="brand" id="brandBadge" style="display:none"></span>
+      </div>
       <div class="sub">把文件直接传到这台服务器</div>
     </div>
-    <div class="region"><span class="dot"></span>你的 IP 归属地：<b id="region">解析中…</b></div>
+    <div class="hdr-right">
+      <div class="region" id="regionBox" style="display:none"><span class="dot"></span><span id="regionText"></span></div>
+    </div>
   </header>
 
   <div class="card">
@@ -174,11 +193,6 @@
       <div class="empty" id="empty">还没有上传记录</div>
     </div>
   </section>
-
-  <!-- 暂隐藏：实际保存目录与下载说明，以后可能重新启用
-  <footer>文件保存在 NAS：<span id="dir">—</span>，页面不提供下载</footer>
-  -->
-  <footer></footer>
 </div>
 
 <script>
@@ -223,18 +237,61 @@
       var meta = document.createElement('div');
       meta.className = 'meta';
       meta.textContent = fmtSize(it.size) + ' · ' + fmtTime(it.time);
-      var tag = document.createElement('div');
-      tag.className = 'tag';
-      tag.textContent = it.region || '未知地区';
       li.appendChild(name);
-      li.appendChild(tag);
+      if (it.ip) {
+        var ipTag = document.createElement('div');
+        ipTag.className = 'tag ip';
+        ipTag.textContent = it.ip;
+        li.appendChild(ipTag);
+      }
+      if (it.region) {
+        var tag = document.createElement('div');
+        tag.className = 'tag';
+        tag.textContent = it.region;
+        li.appendChild(tag);
+      }
       li.appendChild(meta);
       list.appendChild(li);
     });
   }
 
+  function renderRegion(info) {
+    var box = $('regionBox'), txt = $('regionText');
+    var hasIP = !!info.ip, hasRegion = !!info.region;
+    if (!hasIP && !hasRegion) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    txt.textContent = '';
+    var add = function (label, value) {
+      if (txt.childNodes.length) txt.appendChild(document.createTextNode(' · '));
+      txt.appendChild(document.createTextNode(label + '：'));
+      var b = document.createElement('b');
+      b.textContent = value;
+      txt.appendChild(b);
+    };
+    if (hasIP && hasRegion) {
+      add('你的 IP', info.ip);
+      add('归属地', info.region);
+    } else if (hasIP) {
+      add('你的 IP', info.ip);
+    } else {
+      add('你的 IP 归属地', info.region);
+    }
+  }
+
+  function renderBrand(info) {
+    var badge = $('brandBadge');
+    if (info.show_brand && info.brand_name) {
+      badge.textContent = info.brand_name;
+      badge.className = 'brand ' + (info.brand_theme === 'synology' ? 'synology' : 'fnos');
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
   function applyInfo(info) {
-    $('region').textContent = info.region || '未知地区';
+    renderBrand(info);
+    renderRegion(info);
     var dirEl = $('dir');
     if (dirEl) dirEl.textContent = info.dir || '—';
     var warn = $('dirWarn');
@@ -253,7 +310,7 @@
     fetch('/api/info', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(applyInfo)
-      .catch(function () { $('region').textContent = '未知地区'; });
+      .catch(function () { $('regionBox').style.display = 'none'; });
   }
 
   function upload(files) {

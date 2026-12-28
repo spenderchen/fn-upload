@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6cdc">
+<title>控制台 · 快传收件箱</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="/favicon.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<style>
+  :root {
+    --brand: #2f6cdc;
+    --brand-2: #18b6a0;
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #7a8497;
+    --line: #e6eaf2;
+    --ok: #18a05a;
+    --err: #d84a3d;
+    --shadow: 0 10px 30px rgba(28, 46, 92, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10141c;
+      --card: #1a202b;
+      --text: #e8edf6;
+      --muted: #8d98ab;
+      --line: #2a3241;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 600px at 12% -10%, rgba(47, 108, 220, .16), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(24, 182, 160, .14), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    padding: 28px 16px 48px;
+  }
+  .wrap { width: 100%; max-width: 720px; margin: 0 auto; }
+
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 14px; flex: none;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    display: grid; place-items: center; box-shadow: 0 6px 16px rgba(47, 108, 220, .35);
+  }
+  .logo svg { width: 24px; height: 24px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .title-line { display: flex; align-items: center; gap: 6px; }
+  .brand {
+    flex: none; display: inline-block; white-space: nowrap;
+    font-size: 9px; font-weight: 600; letter-spacing: .2px; line-height: 1.2;
+    color: #fff; padding: 1px 7px; border-radius: 3px;
+  }
+  .brand.fnos { background: #2377ff; box-shadow: 0 2px 6px rgba(35, 119, 255, .3); }
+  .brand.synology { background: #141414; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+  .back {
+    margin-left: auto; font-size: 13px; color: var(--brand);
+    text-decoration: none; white-space: nowrap;
+    border: 1px solid var(--line); background: var(--card);
+    border-radius: 999px; padding: 7px 14px; box-shadow: var(--shadow);
+  }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: var(--shadow); padding: 20px; margin-bottom: 18px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 16px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; padding-bottom: 2px; }
+  .row .lbl { font-size: 14px; }
+  .row .desc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .ctrl { flex: none; }
+
+  select, input[type="number"] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+    outline: none; min-width: 150px;
+  }
+  select:focus, input:focus { border-color: var(--brand); }
+  input[type="number"] { width: 84px; min-width: 84px; text-align: center; }
+
+  .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch i {
+    position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: .18s ease;
+    pointer-events: none;
+  }
+  .switch i::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: .18s ease;
+  }
+  .switch input:checked + i { background: var(--brand); }
+  .switch input:checked + i::after { transform: translateX(20px); }
+
+  .radios { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .radio {
+    display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; cursor: pointer;
+    min-width: 230px; justify-content: space-between;
+  }
+  .radio:hover { border-color: var(--brand); }
+  .radio input { accent-color: var(--brand); margin: 0; }
+  .radio .eg { color: var(--muted); font-size: 12px; }
+  .checks { display: flex; gap: 10px; }
+  .check {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px;
+    font-size: 13.5px; cursor: pointer; background: #fff; user-select: none;
+  }
+  .check:hover { border-color: var(--brand); }
+  .check input { accent-color: var(--brand); margin: 0; width: 15px; height: 15px; }
+  .check:has(input:checked) { border-color: var(--brand); color: var(--brand); background: rgba(47,108,220,.06); }
+  .ipcfg { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+  .ip-line { display: flex; align-items: center; gap: 10px; }
+  .ip-pos { width: 60px; flex: none; text-align: right; color: var(--muted); font-size: 13px; }
+  .ip-line select { min-width: 280px; }
+
+  .btn {
+    font: inherit; font-size: 14px; border: 0; border-radius: 12px; cursor: pointer;
+    padding: 11px 22px; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    box-shadow: 0 6px 16px rgba(47, 108, 220, .3); transition: transform .1s ease, opacity .15s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost {
+    color: var(--err); background: transparent; border: 1px solid rgba(216,74,61,.4); box-shadow: none;
+  }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .actions { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+  .msg { font-size: 13px; display: none; border-radius: 10px; padding: 10px 12px; flex: 1; transition: opacity .3s ease; }
+  .msg.on { display: block; opacity: 1; }
+  .msg.fading { opacity: 0; }
+  .msg.ok { color: var(--ok); background: rgba(24, 160, 90, .1); }
+  .msg.err { color: var(--err); background: rgba(216, 74, 61, .1); }
+
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; font-size: 13px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { word-break: break-all; }
+  .badge {
+    display: inline-block; font-size: 12px; border-radius: 6px; padding: 1px 8px;
+    background: rgba(24, 160, 90, .12); color: var(--ok);
+  }
+  .badge.bad { background: rgba(216, 74, 61, .12); color: var(--err); }
+
+  .warn {
+    font-size: 12.5px; color: var(--muted); background: rgba(47,108,220,.07);
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 18px;
+  }
+  @media (max-width: 560px) {
+    body { padding: 18px 12px 36px; }
+    .card { padding: 16px; border-radius: 16px; }
+    .row { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .ctrl { width: 100%; }
+    select, input[type="number"] { width: 100%; min-width: 0; }
+    .radios { align-items: stretch; }
+    .radio { min-width: 0; }
+    .ipcfg { align-items: stretch; width: 100%; }
+    .ip-line select { min-width: 0; flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/>
+      </svg>
+    </div>
+    <div>
+      <div class="title-line">
+        <h1>控制台</h1>
+        <span class="brand" id="brandBadge" style="display:none"></span>
+      </div>
+      <div class="sub">快传收件箱 · 显示与记录设置</div>
+    </div>
+    <a class="back" id="backLink" href="/">返回上传页</a>
+  </header>
+
+  <div class="warn">本控制台端口为安装时单独指定的端口，当前仅适合在家庭/办公内网开放，请勿在路由器做公网端口映射。修改显示设置后立即生效，无需重启。</div>
+
+  <div class="card">
+    <h2>页面显示</h2>
+    <p class="hint">这些设置只影响网页展示，磁盘上的真实文件名与上传记录不会被修改。</p>
+
+    <div class="row">
+      <div>
+        <div class="lbl">系统标识</div>
+        <div class="desc">在上传页标题旁显示运行平台标识</div>
+      </div>
+      <div class="ctrl checks">
+        <label class="check"><input type="checkbox" id="brandShow"><span>显示</span></label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lbl">上传文件名脱敏</div>
+        <div class="desc">最近上传列表与上传成功提示中的文件名打码方式</div>
+      </div>
+      <div class="ctrl">
+        <select id="nameMask">
+          <option value="none">不脱敏（显示完整文件名）</option>
+          <option value="smart">智能脱敏（按长度隐藏中段）</option>
+          <option value="keep2">保留前 2 后 2 位</option>
+          <option value="keep4">保留前 4 后 4 位</option>
+          <option value="ext">仅保留扩展名</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lbl">最近上传显示数量</div>
+        <div class="desc">页面「最近上传」最多显示条数（1-20），磁盘最多保留 20 条</div>
+      </div>
+      <div class="ctrl"><input type="number" id="recentLimit" min="1" max="20" step="1"></div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lbl">IP 归属地显示</div>
+        <div class="desc">按归属地维度选择显示位置（顶部、上传列表）；两处都关闭时不再调用在线归属地接口</div>
+      </div>
+      <div class="ctrl checks">
+        <label class="check"><input type="checkbox" id="regionTop"><span>顶部</span></label>
+        <label class="check"><input type="checkbox" id="regionRecent"><span>上传列表</span></label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lbl">IP 地址显示方式</div>
+        <div class="desc">分别设置顶部当前访客与上传列表记录的 IP 显示方式；上传列表开启后会随记录保存上传时的 IP，关闭该位置即清除已保存的历史 IP</div>
+      </div>
+      <div class="ctrl ipcfg">
+        <div class="ip-line">
+          <span class="ip-pos">顶部</span>
+          <select id="ipTop">
+            <option value="off">不显示 IP</option>
+            <option value="full">完整显示（192.168.10.138）</option>
+            <option value="edge">隐藏中段，保留首尾（192.*.*.138）</option>
+            <option value="third">仅隐藏第三段（192.168.*.138）</option>
+          </select>
+        </div>
+        <div class="ip-line">
+          <span class="ip-pos">上传列表</span>
+          <select id="ipRecent">
+            <option value="off">不显示 IP</option>
+            <option value="full">完整显示（192.168.10.138）</option>
+            <option value="edge">隐藏中段，保留首尾（192.*.*.138）</option>
+            <option value="third">仅隐藏第三段（192.168.*.138）</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="saveBtn">保存设置</button>
+      <div class="msg" id="saveMsg"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>上传记录管理</h2>
+    <p class="hint">清空「最近上传」列表与服务端记录，<b>不会删除已上传的文件</b>。当前记录 <b id="recordCount">–</b> 条。</p>
+    <div class="actions">
+      <button class="btn ghost" id="clearBtn">清空上传文件信息</button>
+      <div class="msg" id="clearMsg"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>服务信息</h2>
+    <p class="hint">端口与上传目录在安装/升级向导中配置，修改端口后需重启套件生效。</p>
+    <div class="kv">
+      <span class="k">上传端口</span><span class="v" id="infoPort">–</span>
+      <span class="k">控制台端口</span><span class="v" id="infoConsolePort">–</span>
+      <span class="k">上传目录</span><span class="v" id="infoDir">–</span>
+      <span class="k">目录状态</span><span class="v" id="infoDirOk">–</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  var msgTimers = {};
+  function showMsg(el, text, ok) {
+    if (msgTimers[el.id]) { clearTimeout(msgTimers[el.id]); msgTimers[el.id] = null; }
+    el.textContent = text;
+    el.className = 'msg on ' + (ok ? 'ok' : 'err');
+    el.style.opacity = '';
+    // 成功提示 3 秒后淡出隐去；错误提示保留到下次操作
+    if (ok) {
+      msgTimers[el.id] = setTimeout(function () {
+        el.classList.add('fading');
+        setTimeout(function () { clearMsg(el); }, 320);
+      }, 3000);
+    }
+  }
+  function clearMsg(el) {
+    if (msgTimers[el.id]) { clearTimeout(msgTimers[el.id]); msgTimers[el.id] = null; }
+    el.className = 'msg';
+    el.textContent = '';
+    el.style.opacity = '';
+  }
+
+  function renderBrand(cfg) {
+    var badge = $('brandBadge');
+    if (cfg.show_brand !== false && cfg.brand_name) {
+      badge.textContent = cfg.brand_name;
+      badge.className = 'brand ' + (cfg.brand_theme === 'synology' ? 'synology' : 'fnos');
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  function fill(cfg) {
+    renderBrand(cfg);
+    $('brandShow').checked = cfg.show_brand !== false;
+    $('nameMask').value = cfg.name_mask || 'none';
+    $('recentLimit').value = cfg.recent_limit || 10;
+    $('regionTop').checked = !!cfg.show_region_top;
+    $('regionRecent').checked = !!cfg.show_region_recent;
+    $('ipTop').value = cfg.show_ip_top || cfg.show_ip || 'off';
+    $('ipRecent').value = cfg.show_ip_recent || 'off';
+
+    $('recordCount').textContent = cfg.recent_count;
+    $('infoPort').textContent = cfg.port;
+    $('infoConsolePort').textContent = cfg.console_port;
+    $('infoDir').textContent = cfg.dir || (cfg.upload_dir || '自动共享目录');
+    var ok = $('infoDirOk');
+    if (cfg.dir_ok) { ok.innerHTML = '<span class="badge">可写</span>'; }
+    else { ok.innerHTML = '<span class="badge bad">不可写</span>'; }
+
+    $('backLink').href = 'http://' + location.hostname + ':' + cfg.port + '/';
+  }
+
+  function load() {
+    fetch('/console/api/config', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (cfg) { if (cfg && cfg.ok) fill(cfg); })
+      .catch(function () { showMsg($('saveMsg'), '配置加载失败', false); });
+  }
+
+  $('saveBtn').addEventListener('click', function () {
+    var limit = parseInt($('recentLimit').value, 10);
+    if (!limit || limit < 1 || limit > 20) {
+      showMsg($('saveMsg'), '最近上传数量需在 1-20 之间', false);
+      return;
+    }
+    var body = {
+      show_brand: $('brandShow').checked,
+      name_mask: $('nameMask').value,
+      recent_limit: limit,
+      show_region_top: $('regionTop').checked,
+      show_region_recent: $('regionRecent').checked,
+      show_ip_top: $('ipTop').value,
+      show_ip_recent: $('ipRecent').value
+    };
+    var btn = this;
+    btn.disabled = true;
+    clearMsg($('saveMsg'));
+    fetch('/console/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        btn.disabled = false;
+        if (res.ok) {
+          showMsg($('saveMsg'), res.msg || '已保存', true);
+          load();
+        } else {
+          showMsg($('saveMsg'), res.msg || '保存失败', false);
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        showMsg($('saveMsg'), '网络错误，保存失败', false);
+      });
+  });
+
+  $('clearBtn').addEventListener('click', function () {
+    if (!window.confirm('确定清空全部上传信息（最近上传列表与记录）吗？\n已上传的文件不会被删除。')) return;
+    var btn = this;
+    btn.disabled = true;
+    clearMsg($('clearMsg'));
+    fetch('/console/api/clear', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        btn.disabled = false;
+        showMsg($('clearMsg'), res.msg || (res.ok ? '已清空' : '操作失败'), !!res.ok);
+        if (res.ok) load();
+      })
+      .catch(function () {
+        btn.disabled = false;
+        showMsg($('clearMsg'), '网络错误，清空失败', false);
+      });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
