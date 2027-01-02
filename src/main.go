@@ -40,6 +40,12 @@ const (
 	// 右上角系统标识徽章：飞牛版为蓝底白字 fnOS
 	brandName  = "fnOS"
 	brandTheme = "fnos"
+
+	// 当前应用版本（与 fpk manifest 保持一致）与 GitHub 更新地址
+	appVersion        = "1.2.7"
+	updateRepoSlug    = "spenderchen/fn-upload"
+	updateReleasesURL = "https://github.com/" + updateRepoSlug + "/releases"
+	updateLatestAPI   = "https://api.github.com/repos/" + updateRepoSlug + "/releases/latest"
 )
 
 // 文件名脱敏模式
@@ -224,6 +230,7 @@ func (a *App) registerConsole(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("/console/api/config", a.handleConsoleConfig)
 	mux.HandleFunc("/console/api/clear", a.handleConsoleClear)
+	mux.HandleFunc("/console/api/update", a.handleConsoleUpdate)
 }
 
 func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -884,6 +891,8 @@ func (a *App) handleConsoleConfig(w http.ResponseWriter, r *http.Request) {
 			"show_region_recent": cfg.ShowRegionRecent,
 			"show_ip_top":        cfg.ShowIPTop,
 			"show_ip_recent":     cfg.ShowIPRecent,
+			"version":            appVersion,
+			"update_url":         updateReleasesURL,
 		})
 	case http.MethodPost:
 		var in struct {
@@ -971,6 +980,141 @@ func (a *App) handleConsoleClear(w http.ResponseWriter, r *http.Request) {
 	_ = os.Remove(filepath.Join(a.varDir, "clear_recent.flag"))
 	log.Printf("控制台清空了最近上传记录")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "msg": "上传信息已清空（已上传文件不会被删除）"})
+}
+
+// ---------- 版本更新检查（GitHub Releases） ----------
+
+const updateCheckTTL = 10 * time.Minute
+
+var (
+	updateCacheMu   sync.Mutex
+	updateCacheAt   time.Time
+	updateCacheData map[string]any
+)
+
+// normalizeVersion 去掉 v 前缀与构建号/预发布后缀，返回 major.minor.patch。
+// 例如 "v1.2.7-0001" -> [1,2,7]，"1.2" -> [1,2,0]
+func normalizeVersion(v string) [3]int {
+	v = strings.TrimSpace(strings.TrimPrefix(v, "v"))
+	if i := strings.IndexAny(v, "-+"); i >= 0 {
+		v = v[:i]
+	}
+	var out [3]int
+	for i, part := range strings.Split(v, ".") {
+		if i >= 3 {
+			break
+		}
+		n := 0
+		for _, ch := range part {
+			if ch < '0' || ch > '9' {
+				break
+			}
+			n = n*10 + int(ch-'0')
+		}
+		out[i] = n
+	}
+	return out
+}
+
+// compareVersion 返回 -1（a 旧）、0（相同）、1（a 新）
+func compareVersion(a, b string) int {
+	va, vb := normalizeVersion(a), normalizeVersion(b)
+	for i := 0; i < 3; i++ {
+		if va[i] > vb[i] {
+			return 1
+		}
+		if va[i] < vb[i] {
+			return -1
+		}
+	}
+	return 0
+}
+
+// handleConsoleUpdate 代理查询 GitHub 最新 Release。
+// 应用内无法自动安装（需在系统应用中心手动升级），检查结果仅用于提示与跳转。
+func (a *App) handleConsoleUpdate(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "msg": "方法不支持"})
+		return
+	}
+
+	now := time.Now()
+	updateCacheMu.Lock()
+	if updateCacheData != nil && now.Sub(updateCacheAt) < updateCheckTTL {
+		data := updateCacheData
+		updateCacheMu.Unlock()
+		writeJSON(w, http.StatusOK, data)
+		return
+	}
+	updateCacheMu.Unlock()
+
+	fail := func(msg string) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":          false,
+			"current":     appVersion,
+			"latest":      "",
+			"has_update":  false,
+			"url":         updateReleasesURL,
+			"release_url": updateReleasesURL,
+			"msg":         msg,
+		})
+	}
+
+	client := &http.Client{Timeout: 6 * time.Second}
+	req, err := http.NewRequest(http.MethodGet, updateLatestAPI, nil)
+	if err != nil {
+		fail("检查请求创建失败，请直接访问 GitHub Releases")
+		return
+	}
+	req.Header.Set("User-Agent", "cn-upload-inbox/"+appVersion)
+	req.Header.Set("Accept", "application/vnd.github+json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Printf("检查更新失败: %v", err)
+		fail("无法连接 GitHub 检查更新，请直接访问 GitHub Releases")
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		fail(fmt.Sprintf("GitHub 接口返回异常（%d），请直接访问 GitHub Releases", resp.StatusCode))
+		return
+	}
+
+	var rel struct {
+		TagName string `json:"tag_name"`
+		HTMLURL string `json:"html_url"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil || rel.TagName == "" {
+		fail("更新信息解析失败，请直接访问 GitHub Releases")
+		return
+	}
+
+	latest := strings.TrimPrefix(strings.TrimSpace(rel.TagName), "v")
+	hasUpdate := compareVersion(appVersion, latest) < 0
+	result := map[string]any{
+		"ok":          true,
+		"current":     appVersion,
+		"latest":      latest,
+		"has_update":  hasUpdate,
+		"url":         updateReleasesURL,
+		"release_url": updateReleasesURL,
+		"msg":         "当前已是最新版本",
+	}
+	if rel.HTMLURL != "" {
+		result["release_url"] = rel.HTMLURL
+	}
+	if hasUpdate {
+		result["msg"] = "发现新版本 " + latest
+	}
+
+	// 仅缓存成功结果，失败不缓存，便于网络恢复后重试
+	updateCacheMu.Lock()
+	updateCacheData = result
+	updateCacheAt = now
+	updateCacheMu.Unlock()
+	writeJSON(w, http.StatusOK, result)
 }
 
 func createUnique(dir, name string) (string, *os.File, error) {

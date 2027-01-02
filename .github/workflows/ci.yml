@@ -42,4 +42,5 @@ jobs:
           sleep 2
           curl -fsS http://127.0.0.1:18756/api/info | grep -q '"dir_ok":true'
           curl -fsS http://127.0.0.1:18757/console/api/config | grep -q '"ok":true'
+          curl -fsS http://127.0.0.1:18757/console/api/update | grep -q '"current"'
           kill "$pid" || true

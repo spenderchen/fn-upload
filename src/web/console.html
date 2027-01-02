@@ -136,6 +136,12 @@
   .btn.ghost {
     color: var(--err); background: transparent; border: 1px solid rgba(216,74,61,.4); box-shadow: none;
   }
+  .btn.outline {
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--brand); background: var(--card); border: 1px solid var(--line);
+    box-shadow: none; text-decoration: none;
+  }
+  .btn.outline:hover { border-color: var(--brand); }
   .btn:disabled { opacity: .55; cursor: default; }
   .actions { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
   .msg { font-size: 13px; display: none; border-radius: 10px; padding: 10px 12px; flex: 1; transition: opacity .3s ease; }
@@ -291,6 +297,19 @@
       <span class="k">目录状态</span><span class="v" id="infoDirOk">–</span>
     </div>
   </div>
+
+  <div class="card">
+    <h2>版本更新</h2>
+    <p class="hint">新版本发布在 GitHub Releases。下载对应安装包后在系统应用中心手动安装升级，配置与上传记录不会丢失。</p>
+    <div class="kv">
+      <span class="k">当前版本</span><span class="v" id="curVersion">–</span>
+    </div>
+    <div class="actions">
+      <button class="btn" id="updateCheckBtn" type="button">检查更新</button>
+      <a class="btn outline" id="updateGoLink" href="#" target="_blank" rel="noopener">前往 GitHub 下载最新版</a>
+      <div class="msg" id="updateMsg"></div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -340,6 +359,8 @@
     $('ipRecent').value = cfg.show_ip_recent || 'off';
 
     $('recordCount').textContent = cfg.recent_count;
+    $('curVersion').textContent = cfg.version || '–';
+    $('updateGoLink').href = cfg.update_url || '#';
     $('infoPort').textContent = cfg.port;
     $('infoConsolePort').textContent = cfg.console_port;
     $('infoDir').textContent = cfg.dir || (cfg.upload_dir || '自动共享目录');
@@ -411,6 +432,38 @@
       .catch(function () {
         btn.disabled = false;
         showMsg($('clearMsg'), '网络错误，清空失败', false);
+      });
+  });
+
+  function showUpdateMsg(text, ok) {
+    var el = $('updateMsg');
+    if (msgTimers[el.id]) { clearTimeout(msgTimers[el.id]); msgTimers[el.id] = null; }
+    el.textContent = text;
+    el.className = 'msg on ' + (ok ? 'ok' : 'err');
+    el.style.opacity = '';
+  }
+
+  $('updateCheckBtn').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    showUpdateMsg('正在检查 GitHub 上的最新版本…', true);
+    fetch('/console/api/update', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        btn.disabled = false;
+        if (res.url) { $('updateGoLink').href = res.url; }
+        if (res.ok && res.has_update) {
+          $('updateGoLink').href = res.release_url || res.url || '#';
+          showUpdateMsg(res.msg || ('发现新版本 ' + (res.latest || '')), true);
+        } else if (res.ok) {
+          showUpdateMsg(res.msg || ('当前已是最新版本（' + (res.current || '') + '）'), true);
+        } else {
+          showUpdateMsg(res.msg || '暂时无法检查更新，请直接访问 GitHub', false);
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        showUpdateMsg('网络错误，检查失败，请直接访问 GitHub Releases', false);
       });
   });
 
